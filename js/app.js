@@ -1,7 +1,7 @@
-import { get, dateFilters } from './api.js?v=54';
+import { get, dateFilters } from './api.js?v=55';
 import { loadDashboard } from './dashboard.js?v=54';
-import { Realtime } from './realtime.js';
-import { POLL_MS } from './config.js';
+import { Realtime } from './realtime.js?v=55';
+import { POLL_MS } from './config.js?v=55';
 import { formatLocalDate, sortMessages } from './format.js';
 import { renderAssistantContent } from './message-format.js';
 
@@ -63,7 +63,7 @@ function topicsChart(items) {
 function showOverview(stats, topics) {
     const topic = filters.tema_id ? topics.items.find(item => String(item.tema_id) === filters.tema_id)?.tema : 'Todos los temas';
     $('scope-summary').textContent = [topic, filters.desde ? 'Desde ' + filters.desde.slice(0, 10) + ' UTC' : '',
-      filters.hasta ? 'Hasta ' + new Date(Date.parse(filters.hasta) - 86400000).toISOString().slice(0, 10) + ' UTC' : '', 'Solo tus conversaciones activas; todas las páginas'].filter(Boolean).join(' · ');
+      filters.hasta ? 'Hasta ' + new Date(Date.parse(filters.hasta) - 86400000).toISOString().slice(0, 10) + ' UTC' : '', 'Todos los navegadores; incluye archivadas; todas las páginas'].filter(Boolean).join(' · ');
     for (const [id, key] of Object.entries({ 'total-conversations': 'total_conversaciones', 'total-messages': 'total_mensajes', 'total-questions': 'preguntas', 'total-answers': 'respuestas' })) $(id).textContent = number(stats[key]);
     activityChart(stats.actividad); topicsChart(topics.items);
     $('sync-status').textContent = 'Última consulta REST: ' + new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date());
@@ -75,7 +75,7 @@ function renderConversations() {
     button.setAttribute('aria-label', 'Ver conversación: ' + item.titulo);
     if (selected?.id === item.id) button.setAttribute('aria-current', 'true');
     button.addEventListener('click', () => selectConversation(item));
-    cell.append(button, node('span', 'row-meta', item.tema + ' · ' + item.usuario));
+    cell.append(button, node('span', 'row-meta', item.tema + ' · ' + item.usuario + (item.estado === 'archivada' ? ' · Archivada' : '')));
     tr.append(cell, node('td', '', number(item.mensajes)), node('td', 'date-column', formatLocalDate(item.actualizada_en)));
     return tr;
   }));
@@ -92,7 +92,7 @@ async function loadConversations(append = false) {
     if (!task.current()) return;
     conversations = [...new Map([...(append ? conversations : []), ...data.items].map(item => [item.id, item])).values()];
     listCursor = data.next_cursor; renderConversations();
-    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No tienes conversaciones activas que coincidan con estos filtros. Pulsa Limpiar para ver todo tu historial de este navegador.';
+    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No hay conversaciones del laboratorio que coincidan con estos filtros. Pulsa Limpiar para ver el historial global.';
   } catch (cause) { if (task.current()) { error('list-error', cause.message); $('list-status').textContent = 'Consulta no completada.'; } }
   finally { if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); } }
 }
@@ -100,9 +100,11 @@ function renderMessages() {
   $('messages').replaceChildren(...messages.map(item => {
     const article = node('article', 'message ' + (item.rol === 'assistant' ? 'assistant' : 'user'));
     const header = node('div', 'message-header');
-    header.append(node('strong', '', item.rol === 'assistant' ? 'Asistente' : 'Tú'), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
+    header.append(node('strong', '', item.metadata_only ? (item.rol === 'assistant' ? 'Respuesta registrada' : 'Pregunta registrada') : (item.rol === 'assistant' ? 'Asistente' : 'Tú')), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
     header.querySelector('time').dateTime = item.creado_en;
-    article.append(header, item.rol === 'assistant' ? renderAssistantContent(document, item.contenido) : node('p', 'message-plain', item.contenido)); return article;
+    article.append(header);
+    if (!item.metadata_only) article.append(item.rol === 'assistant' ? renderAssistantContent(document, item.contenido) : node('p', 'message-plain', item.contenido));
+    return article;
   }));
   $('more-messages').hidden = !messageCursor;
 }
@@ -141,7 +143,7 @@ async function refreshAll() {
     conversations = list.items; listCursor = list.next_cursor;
     showOverview(stats, topics); renderConversations();
     $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' :
-      'No tienes conversaciones activas que coincidan con estos filtros. Pulsa Limpiar para ver todo tu historial de este navegador.';
+      'No hay conversaciones del laboratorio que coincidan con estos filtros. Pulsa Limpiar para ver el historial global.';
     if (selected && !conversations.some(item => item.id === selected.id) &&
         (!listCursor || (filters.tema_id && String(selected.tema_id) !== filters.tema_id) ||
           (filters.desde && selected.creada_en < filters.desde) || (filters.hasta && selected.creada_en >= filters.hasta))) {
@@ -177,7 +179,7 @@ const realtime = new Realtime({
   onEvent(event) {
     const labels = { 'conversation.created': 'Conversación creada', 'message.created': 'Pregunta guardada', 'message.completed': 'Respuesta guardada' };
     receivedEvents += 1;
-    $('event-status').textContent = 'Notificación DEMO ' + receivedEvents + ': ' + labels[event.type] + ' · recibido ' + new Intl.DateTimeFormat('es-MX', { timeStyle: 'medium' }).format(new Date()) + '. Actualización mediante consulta REST.';
+    $('event-status').textContent = 'Notificación global ' + receivedEvents + ': ' + labels[event.type] + ' · recibido ' + new Intl.DateTimeFormat('es-MX', { timeStyle: 'medium' }).format(new Date()) + '. Actualización mediante consulta REST.';
     $('event-id').textContent = event.event_id; $('event-reference').hidden = false;
     queueRefresh();
   },

@@ -1,6 +1,5 @@
 import { API_BASE } from './config.js';
 import { isUuid, formatLocalDate, sortMessages } from './format.js';
-import { browserSession } from './browser-session.js?v=52';
 
 const invalid = () => { throw new Error('El servicio devolvió datos inesperados. Intenta actualizar.'); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -44,7 +43,11 @@ export function validateConversations(data) {
 export function validateMessages(data) {
   page(data);
   for (const item of data.items) {
-    if (!object(item) || !['user', 'assistant'].includes(item.rol) || !text(item.contenido, 100_000) || !text(item.estado, 50)) invalid();
+    if (!object(item) || !['user', 'assistant'].includes(item.rol) || !text(item.estado, 50)) invalid();
+    if (data.visibility === 'metadata_only') {
+      if ('contenido' in item) invalid();
+      item.metadata_only = true;
+    } else if (!text(item.contenido, 100_000)) invalid();
   }
   try { data.items = sortMessages(data.items); } catch { invalid(); }
   return data;
@@ -69,14 +72,14 @@ export async function get(path, params = {}, signal) {
   if (!/^\/monitor\/(?:stats|topics|conversations(?:\/[0-9a-f-]{36}\/messages)?)$/.test(path)) throw new Error('Ruta de consulta no permitida.');
   const url = new URL(API_BASE + path);
   for (const [key, value] of Object.entries(params)) if (value !== null && value !== undefined && value !== '') url.searchParams.set(key, String(value));
+  url.searchParams.set('scope', 'global');
   try {
     const headers = { Accept: 'application/json' };
-    headers['X-Browser-Token'] = await browserSession();
     if (signal?.aborted) throw new DOMException('Consulta reemplazada.', 'AbortError');
     const timeout = AbortSignal.timeout(20_000);
     const response = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
       headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-    if (!response.ok) throw new Error(response.status === 404 ? 'Esta conversación ya no está disponible para este navegador.' :
+    if (!response.ok) throw new Error(response.status === 404 ? 'Esta conversación no está disponible en el Monitor.' :
       response.status === 400 ? 'El servicio rechazó los filtros. Límpialos e intenta de nuevo.' : 'El servicio no está disponible. Intenta actualizar en unos momentos.');
     const data = await response.json();
     return path.endsWith('/stats') ? validateStats(data) : path.endsWith('/topics') ? validateTopics(data) :

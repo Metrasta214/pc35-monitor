@@ -30,7 +30,7 @@ export class Realtime {
     this.socket = socket;
     socket.onopen = () => {
       if (this.socket !== socket) return;
-      this.attempt = 0; this.onStatus('open', 'En vivo · DEMO'); this.onOpen();
+      this.attempt = 0; this.onStatus('open', 'En vivo · Global'); this.onOpen();
     };
     socket.onmessage = frame => {
       if (this.socket !== socket) return;
