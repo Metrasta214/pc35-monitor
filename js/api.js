@@ -1,5 +1,6 @@
 import { API_BASE } from './config.js';
 import { isUuid, formatLocalDate, sortMessages } from './format.js';
+import { browserSession } from './browser-session.js?v=52';
 
 const invalid = () => { throw new Error('El servicio devolvió datos inesperados. Intenta actualizar.'); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -68,11 +69,14 @@ export async function get(path, params = {}, signal) {
   if (!/^\/monitor\/(?:stats|topics|conversations(?:\/[0-9a-f-]{36}\/messages)?)$/.test(path)) throw new Error('Ruta de consulta no permitida.');
   const url = new URL(API_BASE + path);
   for (const [key, value] of Object.entries(params)) if (value !== null && value !== undefined && value !== '') url.searchParams.set(key, String(value));
-  const timeout = AbortSignal.timeout(20_000);
   try {
+    const headers = { Accept: 'application/json' };
+    if (path.startsWith('/monitor/conversations')) headers['X-Browser-Token'] = await browserSession();
+    if (signal?.aborted) throw new DOMException('Consulta reemplazada.', 'AbortError');
+    const timeout = AbortSignal.timeout(20_000);
     const response = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
-      headers: { Accept: 'application/json' }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-    if (!response.ok) throw new Error(response.status === 404 ? 'Esta conversación DEMO ya no está disponible.' :
+      headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!response.ok) throw new Error(response.status === 404 ? 'Esta conversación ya no está disponible para este navegador.' :
       response.status === 400 ? 'El servicio rechazó los filtros. Límpialos e intenta de nuevo.' : 'El servicio no está disponible. Intenta actualizar en unos momentos.');
     const data = await response.json();
     return path.endsWith('/stats') ? validateStats(data) : path.endsWith('/topics') ? validateTopics(data) :

@@ -1,4 +1,4 @@
-import { get, dateFilters } from './api.js';
+import { get, dateFilters } from './api.js?v=52';
 import { Realtime } from './realtime.js';
 import { POLL_MS } from './config.js';
 import { formatLocalDate, sortMessages } from './format.js';
@@ -94,7 +94,7 @@ async function loadConversations(append = false) {
     if (!task.current()) return;
     conversations = [...new Map([...(append ? conversations : []), ...data.items].map(item => [item.id, item])).values()];
     listCursor = data.next_cursor; renderConversations();
-    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No hay conversaciones DEMO para estos filtros.';
+    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No hay conversaciones de este navegador para estos filtros. Puedes crear una en el Chat.';
   } catch (cause) { if (task.current()) { error('list-error', cause.message); $('list-status').textContent = 'Consulta no completada.'; } }
   finally { if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); } }
 }
@@ -102,7 +102,7 @@ function renderMessages() {
   $('messages').replaceChildren(...messages.map(item => {
     const article = node('article', 'message ' + (item.rol === 'assistant' ? 'assistant' : 'user'));
     const header = node('div', 'message-header');
-    header.append(node('strong', '', item.rol === 'assistant' ? 'Asistente' : 'Usuario DEMO'), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
+    header.append(node('strong', '', item.rol === 'assistant' ? 'Asistente' : 'Tú'), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
     header.querySelector('time').dateTime = item.creado_en;
     article.append(header, item.rol === 'assistant' ? renderAssistantContent(document, item.contenido) : node('p', 'message-plain', item.contenido)); return article;
   }));
@@ -152,6 +152,7 @@ $('connection-toggle').addEventListener('click', () => realtime.wanted ? realtim
 $('refresh').addEventListener('click', refreshAll);
 $('more-conversations').addEventListener('click', () => loadConversations(true));
 $('more-messages').addEventListener('click', () => loadMessages(true));
+$('back-to-list').addEventListener('click', () => { $('conversations-heading').focus(); $('conversations-heading').scrollIntoView({ block: 'start' }); });
 $('filters').addEventListener('submit', event => {
   event.preventDefault();
   try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; pageSize = Number($('page-size').value); loadConversations(); }
@@ -159,11 +160,20 @@ $('filters').addEventListener('submit', event => {
 });
 $('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; pageSize = 10; loadConversations(); });
 window.addEventListener('online', () => { if (realtime.wanted && !stopped) realtime.connect(); if (!stopped) refreshAll(); });
-function start() { stopped = false; refreshAll(); realtime.connect(); pollTimer = setInterval(() => { if (!document.hidden) overview(); }, POLL_MS); }
+let historyChannel;
+function start() {
+  stopped = false; refreshAll(); realtime.connect();
+  pollTimer = setInterval(() => { if (!document.hidden) refreshAll(); }, POLL_MS);
+  if (typeof BroadcastChannel === 'function') {
+    historyChannel = new BroadcastChannel('pc35-history-updates');
+    historyChannel.onmessage = event => { if (event.data?.type === 'history.changed') queueRefresh(); };
+  }
+}
 window.addEventListener('pagehide', () => {
   stopped = true; realtime.disconnect(); clearInterval(pollTimer); clearTimeout(eventTimer); eventTimer = null;
+  historyChannel?.close();
   for (const controller of channels.values()) controller.abort();
 });
 window.addEventListener('pageshow', event => { if (event.persisted) start(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) overview(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) refreshAll(); });
 start();

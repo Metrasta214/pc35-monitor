@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://dvbx0tc7fb.execute-api.us-east-1.amazonaws.com wss://2vrzganc4g.execute-api.us-east-1.amazonaws.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://dvbx0tc7fb.execute-api.us-east-1.amazonaws.com wss://2vrzganc4g.execute-api.us-east-1.amazonaws.com; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Monitor · Chat contextual TIC</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=51">
-  <script type="module" src="js/app.js?v=51"></script>
+  <link rel="stylesheet" href="css/styles.css?v=52">
+  <script type="module" src="js/app.js?v=52"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
   <header class="institution-bar"><strong>TecNM campus Pachuca</strong><span>Inteligencia Artificial aplicada a las TIC</span><a href="https://metrasta214.github.io/pc35-chat/">Abrir Chat ↗</a></header>
   <main id="main" class="container-xxl py-4">
     <div class="page-heading"><div><p class="eyebrow">PRÁCTICA 3.5 · PANEL DE ACTIVIDAD</p><h1>Monitor de conversaciones</h1><p class="muted">Una vista de la actividad del asistente académico.</p></div><div class="connection"><span id="ws-status" class="status-pill" role="status">Sin conectar</span><button id="connection-toggle" class="btn btn-outline-primary" type="button">Desconectar</button></div></div>
-    <aside class="scope-note"><strong>Datos de laboratorio.</strong> Los totales incluyen todas las conversaciones, incluso archivadas. El detalle y los eventos en vivo corresponden únicamente a los chats DEMO públicos; los chats de cada navegador permanecen privados. Los totales se consultan cada 30 segundos.</aside>
+    <aside class="scope-note"><strong>Historial vinculado al Chat.</strong> La tabla y los mensajes muestran las conversaciones de este navegador. Las estadísticas son globales e incluyen archivados. El canal WebSocket conserva solo eventos DEMO; tu historial se sincroniza entre pestañas y cada 30 segundos.</aside>
     <div class="refresh-line"><p id="sync-status" role="status">Consultando datos…</p><button id="refresh" class="btn btn-primary" type="button">Actualizar datos</button></div>
     <details class="live-evidence mb-3"><summary>Actividad en vivo DEMO</summary><p id="event-status" role="status">Esperando una notificación DEMO. Los chats privados actualizan únicamente los totales agregados.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
     <p id="overview-error" class="error-note" role="alert" hidden></p>
@@ -31,7 +31,7 @@
       <div class="col-lg-5"><article class="panel h-100"><div class="section-heading"><h2>Conversaciones por tema</h2></div><div id="topics-chart" class="topic-chart"><p class="muted">Consultando temas…</p></div></article></div>
     </section>
     <section class="panel mb-4" aria-labelledby="conversations-heading">
-      <div class="section-heading"><div><p class="eyebrow">HISTORIAL PÚBLICO DEMO</p><h2 id="conversations-heading">Conversaciones</h2></div><span id="list-count" class="muted small"></span></div>
+      <div class="section-heading"><div><p class="eyebrow">HISTORIAL DE ESTE NAVEGADOR</p><h2 id="conversations-heading" tabindex="-1">Conversaciones</h2></div><span id="list-count" class="muted small"></span></div>
       <form id="filters" class="row g-3 align-items-end">
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="topic">Tema</label><select id="topic" class="form-select"><option value="">Todos los temas</option></select></div>
         <div class="col-6 col-lg-2"><label class="form-label" for="since">Desde (UTC)</label><input id="since" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>
@@ -42,10 +42,10 @@
       <p class="muted small mt-2">Filtra por la fecha de creación. Ambos días seleccionados están incluidos.</p>
       <p id="list-error" class="error-note" role="alert" hidden></p>
       <p id="list-status" class="muted small" role="status">Consultando conversaciones…</p>
-      <div class="table-responsive"><table class="table conversation-table"><caption class="visually-hidden">Conversaciones DEMO. Selecciona un título para ver sus mensajes.</caption><thead><tr><th scope="col">Conversación</th><th scope="col">Mensajes</th><th class="date-column" scope="col">Última actividad</th></tr></thead><tbody id="conversation-rows"></tbody></table></div>
+      <div class="table-responsive"><table class="table conversation-table"><caption class="visually-hidden">Conversaciones de este navegador. Selecciona un título para ver sus mensajes.</caption><thead><tr><th scope="col">Conversación</th><th scope="col">Mensajes</th><th class="date-column" scope="col">Última actividad</th></tr></thead><tbody id="conversation-rows"></tbody></table></div>
       <button id="more-conversations" class="btn btn-outline-primary" type="button" hidden>Cargar más conversaciones</button>
     </section>
-    <section id="detail" class="panel detail-panel" aria-labelledby="detail-heading"><div class="section-heading"><div><p class="eyebrow">LECTURA DEL HISTORIAL DEMO</p><h2 id="detail-heading" tabindex="-1">Selecciona una conversación</h2><p id="detail-meta" class="muted small"></p></div></div><p id="detail-error" class="error-note" role="alert" hidden></p><p id="detail-status" class="muted" role="status">Abre un título del listado para consultar sus mensajes.</p><div id="messages" class="messages"></div><button id="more-messages" class="btn btn-outline-primary" type="button" hidden>Cargar más mensajes</button></section>
+    <section id="detail" class="panel detail-panel" aria-labelledby="detail-heading"><div class="section-heading"><div><p class="eyebrow">MENSAJES DE TU CONVERSACIÓN</p><h2 id="detail-heading" tabindex="-1">Selecciona una conversación</h2><p id="detail-meta" class="muted small"></p></div><button id="back-to-list" class="btn btn-outline-primary mobile-back" type="button">Volver al historial</button></div><p id="detail-error" class="error-note" role="alert" hidden></p><p id="detail-status" class="muted" role="status">Abre un título del listado para consultar sus mensajes.</p><div id="messages" class="messages"></div><button id="more-messages" class="btn btn-outline-primary" type="button" hidden>Cargar más mensajes</button></section>
     <noscript><p class="error-note">Activa JavaScript para consultar el Monitor. Los datos se obtienen del servicio de la práctica.</p></noscript>
   </main>
   <footer><strong>Álvaro Madrid Morales</strong><span>Tecnológico Nacional de México, campus Pachuca</span><span>Ingeniería en Tecnologías de la Información y Comunicaciones</span><span>Laboratorio académico · Chat contextual</span></footer>
