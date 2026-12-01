@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="css/styles.css?v=57">
-  <script type="module" src="js/app.js?v=58"></script>
+  <script type="module" src="js/app.js?v=59"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -19,7 +19,7 @@
     <aside class="scope-note"><strong>Monitor global del laboratorio.</strong> Las métricas, las gráficas y el historial incluyen las conversaciones de todos los navegadores, también las archivadas. El tema y la fecha filtran todo el panel. Las preguntas y respuestas completas se consultan con la clave de acceso del Monitor.</aside>
     <div class="monitor-access-bar"><p id="access-status" role="status"></p><div><button id="unlock-monitor" class="btn btn-primary" type="button">Abrir chats globales</button> <button id="lock-monitor" class="btn btn-outline-primary" type="button" hidden>Cerrar acceso</button></div></div>
     <div class="refresh-line"><p id="sync-status" role="status">Consultando datos…</p><span class="muted small">Actualización automática por WebSocket</span></div>
-    <details class="live-evidence mb-3"><summary>Actividad global en vivo</summary><p id="event-status" role="status">Esperando una notificación global. Tu historial se sincroniza entre pestañas y cada 5 segundos.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
+    <details class="live-evidence mb-3"><summary>Actividad global en vivo</summary><p id="event-status" role="status">Esperando una notificación global. Los datos se actualizan al recibir eventos WebSocket. Si se pierde la conexión, se consultan automáticamente mientras se intenta reconectar.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
     <p id="overview-error" class="error-note" role="alert" hidden></p>
     <p class="eyebrow mt-4">ACTIVIDAD GLOBAL DEL LABORATORIO</p>
     <p id="scope-summary" class="muted small" role="status">Consultando el alcance del historial…</p>

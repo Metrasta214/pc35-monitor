@@ -5,6 +5,7 @@ import { Realtime } from './realtime.js?v=55';
 import { POLL_MS } from './config.js?v=55';
 import { formatLocalDate, sortMessages } from './format.js';
 import { renderAssistantContent } from './message-format.js';
+import { reconcileMessages, readMessageWindow, needsFallback } from './live-updates.js?v=59';
 
 const $ = id => document.getElementById(id);
 const number = value => new Intl.NumberFormat('es-MX').format(value);
@@ -22,6 +23,8 @@ function request(name) {
 let filters = {}, pageSize = 10, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
 let eventTimer = null, stopped = false, pollTimer = null, receivedEvents = 0;
 let matchingTotal = null;
+let connectionState = 'connecting';
+const messageElements = new Map();
 
 function activityChart(items) {
   const host = $('activity-chart'); host.replaceChildren();
@@ -98,7 +101,7 @@ async function loadConversations(append = false) {
   finally { if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); } }
 }
 function renderMessages() {
-  $('messages').replaceChildren(...messages.map(item => {
+  reconcileMessages($('messages'), messages, item => {
     const article = node('article', 'message ' + (item.rol === 'assistant' ? 'assistant' : 'user'));
     const header = node('div', 'message-header');
     header.append(node('strong', '', item.metadata_only ? (item.rol === 'assistant' ? 'Respuesta registrada' : 'Pregunta registrada') : (item.rol === 'assistant' ? 'Asistente' : 'Tú')), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
@@ -106,7 +109,7 @@ function renderMessages() {
     article.append(header);
     if (!item.metadata_only) article.append(item.rol === 'assistant' ? renderAssistantContent(document, item.contenido) : node('p', 'message-plain', item.contenido));
     return article;
-  }));
+  }, messageElements);
   $('more-messages').hidden = !messageCursor;
 }
 function selectConversation(item) {
@@ -116,13 +119,17 @@ function selectConversation(item) {
   $('detail-heading').focus(); $('detail').scrollIntoView({ behavior: 'auto', block: 'start' });
   loadMessages();
 }
-async function loadMessages(append = false) {
+async function loadMessages(append = false, background = false) {
   if (!selected) return;
   const id = selected.id, task = request('messages'); error('detail-error'); $('more-messages').disabled = true;
-  $('messages').setAttribute('aria-busy', 'true'); $('detail-status').textContent = 'Consultando mensajes…';
-  if (!append) { messages = []; messageCursor = null; renderMessages(); }
+  $('messages').setAttribute('aria-busy', 'true');
+  if (!background) $('detail-status').textContent = 'Consultando mensajes…';
+  const visibleCount = messages.length, wasComplete = messageCursor === null;
+  if (!append && !background) { messages = []; messageCursor = null; renderMessages(); }
   try {
-    const data = await get('/monitor/conversations/' + id + '/messages', { limit: 20, cursor: append ? messageCursor : null }, task.signal);
+    const read = params => get('/monitor/conversations/' + id + '/messages', params, task.signal);
+    const data = background ? await readMessageWindow(read, visibleCount, wasComplete) :
+      await read({ limit: 20, cursor: append ? messageCursor : null });
     if (!task.current() || selected?.id !== id) return;
     messages = sortMessages([...new Map([...(append ? messages : []), ...data.items].map(item => [String(item.id), item])).values()]);
     messageCursor = data.next_cursor; renderMessages();
@@ -152,7 +159,7 @@ async function refreshAll() {
       selected = null; messages = []; messageCursor = null; renderMessages();
       $('detail-heading').textContent = 'Selecciona una conversación'; $('detail-meta').textContent = '';
       $('detail-status').textContent = 'Abre un título del listado para consultar sus mensajes.'; error('detail-error');
-    } else if (selected) loadMessages();
+    } else if (selected) loadMessages(false, true);
   } catch (cause) {
     if (task.current()) {
       error('overview-error', cause.message);
@@ -175,6 +182,7 @@ function queueRefresh() {
 }
 const realtime = new Realtime({
   onStatus(state, message) {
+    connectionState = state;
     $('ws-status').textContent = message; $('ws-status').dataset.state = state;
     $('connection-toggle').textContent = state === 'closed' ? 'Conectar' : 'Desconectar';
   },
@@ -229,7 +237,7 @@ window.addEventListener('online', () => { if (realtime.wanted && !stopped) realt
 let historyChannel;
 function start() {
   stopped = false; refreshAll(); realtime.connect();
-  pollTimer = setInterval(() => { if (!document.hidden) refreshAll(); }, POLL_MS);
+  pollTimer = setInterval(() => { if (needsFallback(connectionState, realtime.wanted, document.hidden)) refreshAll(); }, POLL_MS);
   if (typeof BroadcastChannel === 'function') {
     historyChannel = new BroadcastChannel('pc35-history-updates');
     historyChannel.onmessage = event => { if (event.data?.type === 'history.changed') queueRefresh(); };
