@@ -133,7 +133,7 @@ async function loadMessages(append = false) {
 async function refreshAll() {
   if (stopped) return;
   const task = request('dashboard'); request('list'); request('messages');
-  error('overview-error'); error('list-error'); $('refresh').disabled = true;
+  error('overview-error'); error('list-error');
   $('more-conversations').disabled = true;
   $('conversation-rows').setAttribute('aria-busy', 'true');
   $('sync-status').textContent = 'Sincronizando métricas e historial…';
@@ -159,14 +159,14 @@ async function refreshAll() {
       if (cause.code === 'MONITOR_LOCKED') { setMonitorToken(''); accessStatus(); $('monitor-login').showModal(); error('access-error', cause.message); }
       matchingTotal = null; conversations = []; listCursor = null; renderConversations();
       for (const id of ['total-conversations', 'total-messages', 'total-questions', 'total-answers']) $(id).textContent = '—';
-      $('activity-chart').replaceChildren(node('p', 'muted', 'No hay datos confirmados. Intenta actualizar.'));
+      $('activity-chart').replaceChildren(node('p', 'muted', 'Esperando la resincronización automática.'));
       $('activity-table').replaceChildren();
-      $('topics-chart').replaceChildren(node('p', 'muted', 'No hay datos confirmados. Intenta actualizar.'));
+      $('topics-chart').replaceChildren(node('p', 'muted', 'Esperando la resincronización automática.'));
       $('sync-status').textContent = 'Consulta no completada; no se muestran métricas anteriores.';
       $('list-status').textContent = 'No se pudo sincronizar el panel.';
     }
   } finally {
-    if (task.current()) { $('refresh').disabled = false; $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); }
+    if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); }
   }
 }
 function queueRefresh() {
@@ -216,7 +216,6 @@ $('monitor-access-form').addEventListener('submit', async event => {
 });
 $('lock-monitor').addEventListener('click', () => { setMonitorToken(''); clearDetail(); accessStatus(); refreshAll(); });
 $('connection-toggle').addEventListener('click', () => realtime.wanted ? realtime.disconnect() : realtime.connect());
-$('refresh').addEventListener('click', refreshAll);
 $('more-conversations').addEventListener('click', () => loadConversations(true));
 $('more-messages').addEventListener('click', () => loadMessages(true));
 $('back-to-list').addEventListener('click', () => { $('conversations-heading').focus(); $('conversations-heading').scrollIntoView({ block: 'start' }); });
