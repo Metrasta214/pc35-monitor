@@ -17,7 +17,7 @@ function request(name) {
   channels.get(name)?.abort(); const controller = new AbortController(); channels.set(name, controller);
   return { signal: controller.signal, current: () => channels.get(name) === controller && !controller.signal.aborted };
 }
-let filters = {}, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
+let filters = {}, pageSize = 10, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
 let eventTimer = null, stopped = false, pollTimer = null;
 
 function activityChart(items) {
@@ -90,7 +90,7 @@ async function loadConversations(append = false) {
   $('conversation-rows').setAttribute('aria-busy', 'true');
   if (!append) { conversations = []; listCursor = null; renderConversations(); }
   try {
-    const data = await get('/monitor/conversations', { ...filters, limit: 10, cursor: append ? listCursor : null }, task.signal);
+    const data = await get('/monitor/conversations', { ...filters, limit: pageSize, cursor: append ? listCursor : null }, task.signal);
     if (!task.current()) return;
     conversations = [...new Map([...(append ? conversations : []), ...data.items].map(item => [item.id, item])).values()];
     listCursor = data.next_cursor; renderConversations();
@@ -148,10 +148,10 @@ $('more-conversations').addEventListener('click', () => loadConversations(true))
 $('more-messages').addEventListener('click', () => loadMessages(true));
 $('filters').addEventListener('submit', event => {
   event.preventDefault();
-  try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; loadConversations(); }
+  try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; pageSize = Number($('page-size').value); loadConversations(); }
   catch (cause) { error('list-error', cause.message); }
 });
-$('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; loadConversations(); });
+$('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; pageSize = 10; loadConversations(); });
 window.addEventListener('online', () => { if (realtime.wanted && !stopped) realtime.connect(); if (!stopped) refreshAll(); });
 function start() { stopped = false; refreshAll(); realtime.connect(); pollTimer = setInterval(() => { if (!document.hidden) overview(); }, POLL_MS); }
 window.addEventListener('pagehide', () => {

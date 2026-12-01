@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="css/styles.css?v=49">
-  <script type="module" src="js/app.js?v=49"></script>
+  <script type="module" src="js/app.js?v=49.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -33,8 +33,9 @@
       <div class="section-heading"><div><p class="eyebrow">HISTORIAL PÚBLICO DEMO</p><h2 id="conversations-heading">Conversaciones</h2></div><span id="list-count" class="muted small"></span></div>
       <form id="filters" class="row g-3 align-items-end">
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="topic">Tema</label><select id="topic" class="form-select"><option value="">Todos los temas</option></select></div>
-        <div class="col-6 col-lg-3"><label class="form-label" for="since">Desde (UTC)</label><input id="since" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>
-        <div class="col-6 col-lg-3"><label class="form-label" for="until">Hasta (UTC)</label><input id="until" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>
+        <div class="col-6 col-lg-2"><label class="form-label" for="since">Desde (UTC)</label><input id="since" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>
+        <div class="col-6 col-lg-2"><label class="form-label" for="until">Hasta (UTC)</label><input id="until" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>
+        <div class="col-sm-6 col-lg-2"><label class="form-label" for="page-size">Por página</label><select id="page-size" class="form-select"><option value="2">2</option><option value="10" selected>10</option><option value="20">20</option></select></div>
         <div class="col-sm-6 col-lg-3 filter-actions"><button class="btn btn-primary" type="submit">Filtrar</button><button id="reset-filters" class="btn btn-outline-primary" type="button">Limpiar</button></div>
       </form>
       <p class="muted small mt-2">Filtra por la fecha de creación. Ambos días seleccionados están incluidos.</p>
