@@ -1,0 +1,163 @@
+import { get, dateFilters } from './api.js';
+import { Realtime } from './realtime.js';
+import { POLL_MS } from './config.js';
+import { formatLocalDate, sortMessages } from './format.js';
+import { renderAssistantContent } from './message-format.js';
+
+const $ = id => document.getElementById(id);
+const number = value => new Intl.NumberFormat('es-MX').format(value);
+const node = (tag, cls = '', text) => {
+  const item = document.createElement(tag); item.className = cls;
+  if (text !== undefined) item.textContent = text;
+  return item;
+};
+const error = (id, message = '') => { $(id).textContent = message; $(id).hidden = !message; };
+const channels = new Map();
+function request(name) {
+  channels.get(name)?.abort(); const controller = new AbortController(); channels.set(name, controller);
+  return { signal: controller.signal, current: () => channels.get(name) === controller && !controller.signal.aborted };
+}
+let filters = {}, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
+let eventTimer = null, stopped = false, pollTimer = null;
+
+function activityChart(items) {
+  const host = $('activity-chart'); host.replaceChildren();
+  const ordered = [...items].sort((a, b) => a.fecha_utc.localeCompare(b.fecha_utc));
+  const visible = ordered.slice(-14);
+  if (!visible.length) { host.append(node('p', 'muted', 'Todavía no hay mensajes registrados.')); host.setAttribute('aria-label', 'Sin actividad registrada'); }
+  else {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 620 210'); svg.setAttribute('aria-hidden', 'true');
+    const max = Math.max(1, ...visible.map(x => x.mensajes));
+    const step = 580 / visible.length, barWidth = Math.min(70, step * .6);
+    visible.forEach((item, index) => {
+      const x = 20 + index * step + (step - barWidth) / 2, height = item.mensajes / max * 140;
+      const rect = document.createElementNS(ns, 'rect');
+      for (const [key, value] of Object.entries({ x, y: 170 - height, width: barWidth, height, rx: 3, class: 'bar' })) rect.setAttribute(key, String(value));
+      const title = document.createElementNS(ns, 'title'); title.textContent = item.fecha_utc + ': ' + number(item.mensajes) + ' mensajes'; rect.append(title); svg.append(rect);
+      const label = (y, value, cls = '') => { const t = document.createElementNS(ns, 'text'); t.setAttribute('x', String(x + barWidth / 2)); t.setAttribute('y', String(y)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', cls); t.textContent = value; svg.append(t); };
+      label(160 - height, number(item.mensajes), 'value');
+      if (visible.length <= 7 || index % 2 === 0 || index === visible.length - 1) label(195, item.fecha_utc.slice(5));
+    });
+    host.append(svg); host.setAttribute('aria-label', 'Mensajes diarios. Fechas y cantidades disponibles en Ver datos por día.');
+    if (ordered.length > 14) host.append(node('p', 'muted small', 'Gráfica: últimos 14 días con actividad. La tabla contiene todos los días registrados.'));
+  }
+  $('activity-table').replaceChildren(...[...ordered].reverse().map(item => {
+    const tr = node('tr'); tr.append(node('td', '', item.fecha_utc), node('td', '', number(item.mensajes))); return tr;
+  }));
+}
+function topicsChart(items) {
+  const maximum = Math.max(1, ...items.map(x => x.conversaciones));
+  $('topics-chart').replaceChildren(...items.map(item => {
+    const row = node('div', 'topic-row'); const bar = node('progress'); bar.max = maximum; bar.value = item.conversaciones;
+    bar.setAttribute('aria-label', item.tema + ': ' + number(item.conversaciones) + ' conversaciones');
+    row.append(node('span', '', item.tema), node('strong', '', number(item.conversaciones)), bar); return row;
+  }));
+  const value = $('topic').value;
+  const options = [node('option', '', 'Todos los temas')]; options[0].value = '';
+  for (const item of items) { const option = node('option', '', item.tema); option.value = String(item.tema_id); options.push(option); }
+  $('topic').replaceChildren(...options); $('topic').value = value;
+}
+async function overview() {
+  const task = request('overview'); error('overview-error'); $('refresh').disabled = true;
+  try {
+    const [stats, topics] = await Promise.all([get('/monitor/stats', {}, task.signal), get('/monitor/topics', {}, task.signal)]);
+    if (!task.current()) return;
+    for (const [id, key] of Object.entries({ 'total-conversations': 'total_conversaciones', 'total-messages': 'total_mensajes', 'total-questions': 'preguntas', 'total-answers': 'respuestas' })) $(id).textContent = number(stats[key]);
+    activityChart(stats.actividad); topicsChart(topics.items);
+    $('sync-status').textContent = 'Última consulta REST: ' + formatLocalDate(new Date().toISOString());
+  } catch (cause) {
+    if (task.current()) { error('overview-error', cause.message); $('sync-status').textContent = 'No se pudo actualizar. Los valores anteriores pueden estar desactualizados.'; }
+  } finally { if (task.current()) $('refresh').disabled = false; }
+}
+function renderConversations() {
+  $('conversation-rows').replaceChildren(...conversations.map(item => {
+    const tr = node('tr', selected?.id === item.id ? 'selected' : '');
+    const cell = node('td'); const button = node('button', 'conversation-title', item.titulo); button.type = 'button';
+    button.setAttribute('aria-label', 'Ver conversación: ' + item.titulo);
+    if (selected?.id === item.id) button.setAttribute('aria-current', 'true');
+    button.addEventListener('click', () => selectConversation(item));
+    cell.append(button, node('span', 'row-meta', item.tema + ' · ' + item.usuario));
+    tr.append(cell, node('td', '', number(item.mensajes)), node('td', 'date-column', formatLocalDate(item.actualizada_en)));
+    return tr;
+  }));
+  $('list-count').textContent = number(conversations.length) + ' cargadas';
+  $('more-conversations').hidden = !listCursor;
+}
+async function loadConversations(append = false) {
+  const task = request('list'); error('list-error'); $('more-conversations').disabled = true;
+  $('list-status').textContent = append ? 'Cargando la siguiente página…' : 'Consultando conversaciones…';
+  $('conversation-rows').setAttribute('aria-busy', 'true');
+  if (!append) { conversations = []; listCursor = null; renderConversations(); }
+  try {
+    const data = await get('/monitor/conversations', { ...filters, limit: 10, cursor: append ? listCursor : null }, task.signal);
+    if (!task.current()) return;
+    conversations = [...new Map([...(append ? conversations : []), ...data.items].map(item => [item.id, item])).values()];
+    listCursor = data.next_cursor; renderConversations();
+    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No hay conversaciones DEMO para estos filtros.';
+  } catch (cause) { if (task.current()) { error('list-error', cause.message); $('list-status').textContent = 'Consulta no completada.'; } }
+  finally { if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); } }
+}
+function renderMessages() {
+  $('messages').replaceChildren(...messages.map(item => {
+    const article = node('article', 'message ' + (item.rol === 'assistant' ? 'assistant' : 'user'));
+    const header = node('div', 'message-header');
+    header.append(node('strong', '', item.rol === 'assistant' ? 'Asistente' : 'Usuario DEMO'), node('time', '', formatLocalDate(item.creado_en)), node('span', '', item.estado));
+    header.querySelector('time').dateTime = item.creado_en;
+    article.append(header, item.rol === 'assistant' ? renderAssistantContent(document, item.contenido) : node('p', 'message-plain', item.contenido)); return article;
+  }));
+  $('more-messages').hidden = !messageCursor;
+}
+function selectConversation(item) {
+  selected = item; messages = []; messageCursor = null; renderConversations(); renderMessages();
+  $('detail-heading').textContent = item.titulo;
+  $('detail-meta').textContent = item.tema + ' · ' + item.usuario + ' · Creada el ' + formatLocalDate(item.creada_en);
+  $('detail-heading').focus(); $('detail').scrollIntoView({ behavior: 'auto', block: 'start' });
+  loadMessages();
+}
+async function loadMessages(append = false) {
+  if (!selected) return;
+  const id = selected.id, task = request('messages'); error('detail-error'); $('more-messages').disabled = true;
+  $('messages').setAttribute('aria-busy', 'true'); $('detail-status').textContent = 'Consultando mensajes…';
+  if (!append) { messages = []; messageCursor = null; renderMessages(); }
+  try {
+    const data = await get('/monitor/conversations/' + id + '/messages', { limit: 20, cursor: append ? messageCursor : null }, task.signal);
+    if (!task.current() || selected?.id !== id) return;
+    messages = sortMessages([...new Map([...(append ? messages : []), ...data.items].map(item => [String(item.id), item])).values()]);
+    messageCursor = data.next_cursor; renderMessages();
+    $('detail-status').textContent = messages.length ? number(messages.length) + ' mensajes cargados' : 'Esta conversación todavía no tiene mensajes.';
+  } catch (cause) { if (task.current()) { error('detail-error', cause.message); $('detail-status').textContent = 'No se pudo cargar el historial.'; } }
+  finally { if (task.current()) { $('more-messages').disabled = false; $('messages').setAttribute('aria-busy', 'false'); } }
+}
+function refreshAll() { if (stopped) return; overview(); loadConversations(); if (selected) loadMessages(); }
+function queueRefresh() {
+  if (eventTimer !== null || stopped) return;
+  eventTimer = setTimeout(() => { eventTimer = null; refreshAll(); }, 300);
+}
+const realtime = new Realtime({
+  onStatus(state, message) {
+    $('ws-status').textContent = message; $('ws-status').dataset.state = state;
+    $('connection-toggle').textContent = state === 'closed' ? 'Conectar' : 'Desconectar';
+  },
+  onOpen: queueRefresh,
+  onEvent: queueRefresh,
+});
+$('connection-toggle').addEventListener('click', () => realtime.wanted ? realtime.disconnect() : realtime.connect());
+$('refresh').addEventListener('click', refreshAll);
+$('more-conversations').addEventListener('click', () => loadConversations(true));
+$('more-messages').addEventListener('click', () => loadMessages(true));
+$('filters').addEventListener('submit', event => {
+  event.preventDefault();
+  try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; loadConversations(); }
+  catch (cause) { error('list-error', cause.message); }
+});
+$('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; loadConversations(); });
+window.addEventListener('online', () => { if (realtime.wanted && !stopped) realtime.connect(); if (!stopped) refreshAll(); });
+function start() { stopped = false; refreshAll(); realtime.connect(); pollTimer = setInterval(() => { if (!document.hidden) overview(); }, POLL_MS); }
+window.addEventListener('pagehide', () => {
+  stopped = true; realtime.disconnect(); clearInterval(pollTimer); clearTimeout(eventTimer); eventTimer = null;
+  for (const controller of channels.values()) controller.abort();
+});
+window.addEventListener('pageshow', event => { if (event.persisted) start(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) overview(); });
+start();
