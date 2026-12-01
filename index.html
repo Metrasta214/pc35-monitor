@@ -8,15 +8,16 @@
   <title>Monitor · Chat contextual TIC</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=55">
-  <script type="module" src="js/app.js?v=55"></script>
+  <link rel="stylesheet" href="css/styles.css?v=57">
+  <script type="module" src="js/app.js?v=57"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
   <header class="institution-bar"><strong>TecNM campus Pachuca</strong><span>Inteligencia Artificial aplicada a las TIC</span><a href="https://metrasta214.github.io/pc35-chat/">Abrir Chat ↗</a></header>
   <main id="main" class="container-xxl py-4">
     <div class="page-heading"><div><p class="eyebrow">PRÁCTICA 3.5 · PANEL DE ACTIVIDAD</p><h1>Monitor de conversaciones</h1><p class="muted">Una vista de la actividad del asistente académico.</p></div><div class="connection"><span id="ws-status" class="status-pill" role="status">Sin conectar</span><button id="connection-toggle" class="btn btn-outline-primary" type="button">Desconectar</button></div></div>
-    <aside class="scope-note"><strong>Monitor global del laboratorio.</strong> Las métricas, las gráficas y el historial incluyen las conversaciones de todos los navegadores, también las archivadas. El tema y la fecha filtran todo el panel. El Monitor muestra registros anónimos; el texto de preguntas y respuestas permanece en el Chat de su propietario.</aside>
+    <aside class="scope-note"><strong>Monitor global del laboratorio.</strong> Las métricas, las gráficas y el historial incluyen las conversaciones de todos los navegadores, también las archivadas. El tema y la fecha filtran todo el panel. Las preguntas y respuestas completas se consultan con la clave de acceso del Monitor.</aside>
+    <div class="monitor-access-bar"><p id="access-status" role="status"></p><div><button id="unlock-monitor" class="btn btn-primary" type="button">Abrir chats globales</button> <button id="lock-monitor" class="btn btn-outline-primary" type="button" hidden>Cerrar acceso</button></div></div>
     <div class="refresh-line"><p id="sync-status" role="status">Consultando datos…</p><button id="refresh" class="btn btn-primary" type="button">Actualizar datos</button></div>
     <details class="live-evidence mb-3"><summary>Actividad global en vivo</summary><p id="event-status" role="status">Esperando una notificación global. Tu historial se sincroniza entre pestañas y cada 5 segundos.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
     <p id="overview-error" class="error-note" role="alert" hidden></p>
@@ -48,9 +49,10 @@
       <div class="table-responsive"><table class="table conversation-table"><caption class="visually-hidden">Conversaciones globales del laboratorio. Selecciona un título para ver sus mensajes.</caption><thead><tr><th scope="col">Conversación</th><th scope="col">Mensajes</th><th class="date-column" scope="col">Última actividad</th></tr></thead><tbody id="conversation-rows"></tbody></table></div>
       <button id="more-conversations" class="btn btn-outline-primary" type="button" hidden>Cargar más conversaciones</button>
     </section>
-    <section id="detail" class="panel detail-panel" aria-labelledby="detail-heading"><div class="section-heading"><div><p class="eyebrow">REGISTROS DE ACTIVIDAD</p><h2 id="detail-heading" tabindex="-1">Selecciona una conversación</h2><p id="detail-meta" class="muted small"></p></div><button id="back-to-list" class="btn btn-outline-primary mobile-back" type="button">Volver al historial</button></div><p id="detail-error" class="error-note" role="alert" hidden></p><p id="detail-status" class="muted" role="status">Abre un título del listado para consultar sus mensajes.</p><p class="muted small">Se muestran roles, fechas y estados. El contenido se consulta en el Chat del propietario.</p><div id="messages" class="messages"></div><button id="more-messages" class="btn btn-outline-primary" type="button" hidden>Cargar más mensajes</button></section>
+    <section id="detail" class="panel detail-panel" aria-labelledby="detail-heading"><div class="section-heading"><div><p class="eyebrow">HISTORIAL DE LA CONVERSACIÓN</p><h2 id="detail-heading" tabindex="-1">Selecciona una conversación</h2><p id="detail-meta" class="muted small"></p></div><button id="back-to-list" class="btn btn-outline-primary mobile-back" type="button">Volver al historial</button></div><p id="detail-error" class="error-note" role="alert" hidden></p><p id="detail-status" class="muted" role="status">Abre un título del listado para consultar sus mensajes.</p><p id="detail-note" class="muted small"></p><div id="messages" class="messages"></div><button id="more-messages" class="btn btn-outline-primary" type="button" hidden>Cargar más mensajes</button></section>
     <noscript><p class="error-note">Activa JavaScript para consultar el Monitor. Los datos se obtienen del servicio de la práctica.</p></noscript>
   </main>
+  <dialog id="monitor-login" aria-labelledby="access-title"><form id="monitor-access-form"><h2 id="access-title">Chats globales protegidos</h2><p>Introduce la clave del Monitor para leer las preguntas y respuestas de todos los usuarios del laboratorio.</p><label for="monitor-password">Clave de acceso</label><input id="monitor-password" class="form-control" type="password" autocomplete="current-password" required><p id="access-error" class="error-note" role="alert" hidden></p><p class="muted small">El acceso se conserva solo en esta pestaña mientras dure la sesión.</p><div class="access-actions"><button id="access-cancel" class="btn btn-outline-primary" type="button">Cancelar</button><button id="access-submit" class="btn btn-primary" type="submit">Entrar al Monitor</button></div></form></dialog>
   <footer><strong>Álvaro Madrid Morales</strong><span>Tecnológico Nacional de México, campus Pachuca</span><span>Ingeniería en Tecnologías de la Información y Comunicaciones</span><span>Laboratorio académico · Chat contextual</span></footer>
 </body>
 </html>

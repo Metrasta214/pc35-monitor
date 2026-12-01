@@ -1,4 +1,5 @@
-import { get, dateFilters } from './api.js?v=55';
+import { get, dateFilters } from './api.js?v=57';
+import { monitorToken, setMonitorToken } from './monitor-access.js?v=57';
 import { loadDashboard } from './dashboard.js?v=54';
 import { Realtime } from './realtime.js?v=55';
 import { POLL_MS } from './config.js?v=55';
@@ -142,6 +143,7 @@ async function refreshAll() {
     matchingTotal = stats.total_conversaciones;
     conversations = list.items; listCursor = list.next_cursor;
     showOverview(stats, topics); renderConversations();
+    accessStatus();
     $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' :
       'No hay conversaciones del laboratorio que coincidan con estos filtros. Pulsa Limpiar para ver el historial global.';
     if (selected && !conversations.some(item => item.id === selected.id) &&
@@ -154,6 +156,7 @@ async function refreshAll() {
   } catch (cause) {
     if (task.current()) {
       error('overview-error', cause.message);
+      if (cause.code === 'MONITOR_LOCKED') { setMonitorToken(''); accessStatus(); $('monitor-login').showModal(); error('access-error', cause.message); }
       matchingTotal = null; conversations = []; listCursor = null; renderConversations();
       for (const id of ['total-conversations', 'total-messages', 'total-questions', 'total-answers']) $(id).textContent = '—';
       $('activity-chart').replaceChildren(node('p', 'muted', 'No hay datos confirmados. Intenta actualizar.'));
@@ -184,6 +187,34 @@ const realtime = new Realtime({
     queueRefresh();
   },
 });
+function accessStatus() {
+  const unlocked = Boolean(monitorToken());
+  $('access-status').textContent = unlocked ? 'Acceso protegido: chats globales completos' : 'Vista pública: solo métricas y registros anónimos';
+  $('unlock-monitor').textContent = unlocked ? 'Cambiar clave' : 'Abrir chats globales';
+  $('lock-monitor').hidden = !unlocked;
+  $('detail-note').textContent = unlocked ? 'Preguntas y respuestas guardadas de todos los navegadores. Acceso de solo lectura.' : 'Para leer las preguntas y respuestas, pulsa Abrir chats globales e introduce la clave del Monitor.';
+}
+function clearDetail() {
+  for (const controller of channels.values()) controller.abort();
+  selected = null; messages = []; messageCursor = null; renderMessages();
+  $('detail-heading').textContent = 'Selecciona una conversación'; $('detail-meta').textContent = '';
+  $('detail-status').textContent = 'Abre un título del listado para consultar sus mensajes.';
+}
+$('unlock-monitor').addEventListener('click', () => { error('access-error'); $('monitor-login').showModal(); });
+$('access-cancel').addEventListener('click', () => $('monitor-login').close());
+$('monitor-access-form').addEventListener('submit', async event => {
+  event.preventDefault(); error('access-error'); $('access-submit').disabled = true;
+  const candidate = $('monitor-password').value.trim();
+  if (!candidate) { error('access-error', 'Introduce la clave del Monitor.'); $('access-submit').disabled = false; return; }
+  setMonitorToken(candidate);
+  try {
+    await get('/monitor/stats');
+    $('monitor-password').value = ''; $('monitor-login').close(); clearDetail(); accessStatus(); await refreshAll();
+    if (conversations.length) selectConversation(conversations[0]);
+  } catch (cause) { setMonitorToken(''); error('access-error', cause.message); accessStatus(); }
+  finally { $('access-submit').disabled = false; }
+});
+$('lock-monitor').addEventListener('click', () => { setMonitorToken(''); clearDetail(); accessStatus(); refreshAll(); });
 $('connection-toggle').addEventListener('click', () => realtime.wanted ? realtime.disconnect() : realtime.connect());
 $('refresh').addEventListener('click', refreshAll);
 $('more-conversations').addEventListener('click', () => loadConversations(true));
@@ -212,4 +243,4 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('pageshow', event => { if (event.persisted) start(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) refreshAll(); });
-start();
+accessStatus(); start();

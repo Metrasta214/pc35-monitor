@@ -1,4 +1,5 @@
 import { API_BASE } from './config.js';
+import { monitorToken } from './monitor-access.js?v=57';
 import { isUuid, formatLocalDate, sortMessages } from './format.js';
 
 const invalid = () => { throw new Error('El servicio devolvió datos inesperados. Intenta actualizar.'); };
@@ -75,10 +76,15 @@ export async function get(path, params = {}, signal) {
   url.searchParams.set('scope', 'global');
   try {
     const headers = { Accept: 'application/json' };
+    const token = monitorToken();
+    if (token) { headers['X-Monitor-Token'] = token; url.searchParams.set('view', 'full'); }
     if (signal?.aborted) throw new DOMException('Consulta reemplazada.', 'AbortError');
     const timeout = AbortSignal.timeout(20_000);
     const response = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
       headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (response.status === 401) {
+      const error = new Error('La clave del Monitor es incorrecta o ha cambiado.'); error.code = 'MONITOR_LOCKED'; throw error;
+    }
     if (!response.ok) throw new Error(response.status === 404 ? 'Esta conversación no está disponible en el Monitor.' :
       response.status === 400 ? 'El servicio rechazó los filtros. Límpialos e intenta de nuevo.' : 'El servicio no está disponible. Intenta actualizar en unos momentos.');
     const data = await response.json();
