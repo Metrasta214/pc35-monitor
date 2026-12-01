@@ -8,8 +8,8 @@
   <title>Monitor · Chat contextual TIC</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=52">
-  <script type="module" src="js/app.js?v=52"></script>
+  <link rel="stylesheet" href="css/styles.css?v=53">
+  <script type="module" src="js/app.js?v=53"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -20,6 +20,7 @@
     <div class="refresh-line"><p id="sync-status" role="status">Consultando datos…</p><button id="refresh" class="btn btn-primary" type="button">Actualizar datos</button></div>
     <details class="live-evidence mb-3"><summary>Actividad en vivo DEMO</summary><p id="event-status" role="status">Esperando una notificación DEMO. Los chats privados actualizan únicamente los totales agregados.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
     <p id="overview-error" class="error-note" role="alert" hidden></p>
+    <p class="eyebrow mt-4">TOTALES DE TODO EL LABORATORIO · INCLUYEN ARCHIVADOS</p>
     <section class="row g-3 mb-4" aria-label="Totales globales">
       <div class="col-6 col-lg-3"><article class="metric"><h2>Conversaciones</h2><p id="total-conversations">—</p><span>Históricas y actuales</span></article></div>
       <div class="col-6 col-lg-3"><article class="metric"><h2>Mensajes</h2><p id="total-messages">—</p><span>Preguntas + respuestas</span></article></div>
@@ -27,11 +28,12 @@
       <div class="col-6 col-lg-3"><article class="metric"><h2>Respuestas</h2><p id="total-answers">—</p><span>Mensajes del asistente</span></article></div>
     </section>
     <section class="row g-4 mb-4" aria-label="Distribución de la actividad">
-      <div class="col-lg-7"><article class="panel h-100"><div class="section-heading"><h2>Actividad diaria</h2><span class="muted small">Mensajes · días UTC</span></div><div id="activity-chart" class="bar-chart" role="img" aria-label="Actividad diaria pendiente de consulta"></div><details><summary>Ver datos por día</summary><div class="table-responsive"><table class="table small"><caption class="visually-hidden">Mensajes por fecha UTC</caption><thead><tr><th scope="col">Fecha UTC</th><th scope="col">Mensajes</th></tr></thead><tbody id="activity-table"></tbody></table></div></details></article></div>
-      <div class="col-lg-5"><article class="panel h-100"><div class="section-heading"><h2>Conversaciones por tema</h2></div><div id="topics-chart" class="topic-chart"><p class="muted">Consultando temas…</p></div></article></div>
+      <div class="col-lg-7"><article class="panel h-100"><div class="section-heading"><h2>Actividad global diaria</h2><span class="muted small">Mensajes · días UTC</span></div><div id="activity-chart" class="bar-chart" role="img" aria-label="Actividad diaria pendiente de consulta"></div><details><summary>Ver datos por día</summary><div class="table-responsive"><table class="table small"><caption class="visually-hidden">Mensajes por fecha UTC</caption><thead><tr><th scope="col">Fecha UTC</th><th scope="col">Mensajes</th></tr></thead><tbody id="activity-table"></tbody></table></div></details></article></div>
+      <div class="col-lg-5"><article class="panel h-100"><div class="section-heading"><h2>Conversaciones globales por tema</h2></div><div id="topics-chart" class="topic-chart"><p class="muted">Consultando temas…</p></div></article></div>
     </section>
     <section class="panel mb-4" aria-labelledby="conversations-heading">
       <div class="section-heading"><div><p class="eyebrow">HISTORIAL DE ESTE NAVEGADOR</p><h2 id="conversations-heading" tabindex="-1">Conversaciones</h2></div><span id="list-count" class="muted small"></span></div>
+      <p class="muted small">Aquí aparecen solo tus conversaciones activas en este navegador. Los totales superiores reúnen todos los historiales del laboratorio. Pulsa Limpiar para ver todos tus temas.</p>
       <form id="filters" class="row g-3 align-items-end">
         <div class="col-sm-6 col-lg-3"><label class="form-label" for="topic">Tema</label><select id="topic" class="form-select"><option value="">Todos los temas</option></select></div>
         <div class="col-6 col-lg-2"><label class="form-label" for="since">Desde (UTC)</label><input id="since" class="form-control" type="date" min="1000-01-01" max="9999-12-30"></div>

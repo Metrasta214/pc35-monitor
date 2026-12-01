@@ -22,3 +22,5 @@ Para servir localmente: `python -m http.server 8095 --directory practica_3_5/mon
 Autor: Álvaro Madrid Morales · Tecnológico Nacional de México, campus Pachuca · Ingeniería en Tecnologías de la Información y Comunicaciones.
 
 En teléfonos, los filtros ocupan una columna y cada conversación se presenta como tarjeta con su fecha y número de mensajes. Volver al historial facilita regresar desde el detalle. Los bloques de código se desplazan dentro de su propio contenedor.
+
+La actualización53 etiqueta expresamente los totales y las gráficas como globales. La sección de conversaciones aclara que solo lista el historial activo del navegador y que Limpiar retira los filtros. El acceso a historiales de otros navegadores conserva sus comprobaciones de propietario.

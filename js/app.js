@@ -94,7 +94,7 @@ async function loadConversations(append = false) {
     if (!task.current()) return;
     conversations = [...new Map([...(append ? conversations : []), ...data.items].map(item => [item.id, item])).values()];
     listCursor = data.next_cursor; renderConversations();
-    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No hay conversaciones de este navegador para estos filtros. Puedes crear una en el Chat.';
+    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' : 'No tienes conversaciones activas que coincidan con estos filtros. Pulsa Limpiar para ver todo tu historial de este navegador.';
   } catch (cause) { if (task.current()) { error('list-error', cause.message); $('list-status').textContent = 'Consulta no completada.'; } }
   finally { if (task.current()) { $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); } }
 }
