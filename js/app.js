@@ -18,7 +18,7 @@ function request(name) {
   return { signal: controller.signal, current: () => channels.get(name) === controller && !controller.signal.aborted };
 }
 let filters = {}, pageSize = 10, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
-let eventTimer = null, stopped = false, pollTimer = null;
+let eventTimer = null, stopped = false, pollTimer = null, receivedEvents = 0;
 
 function activityChart(items) {
   const host = $('activity-chart'); host.replaceChildren();
@@ -65,7 +65,7 @@ async function overview() {
     if (!task.current()) return;
     for (const [id, key] of Object.entries({ 'total-conversations': 'total_conversaciones', 'total-messages': 'total_mensajes', 'total-questions': 'preguntas', 'total-answers': 'respuestas' })) $(id).textContent = number(stats[key]);
     activityChart(stats.actividad); topicsChart(topics.items);
-    $('sync-status').textContent = 'Última consulta REST: ' + formatLocalDate(new Date().toISOString());
+    $('sync-status').textContent = 'Última consulta REST: ' + new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date());
   } catch (cause) {
     if (task.current()) { error('overview-error', cause.message); $('sync-status').textContent = 'No se pudo actualizar. Los valores anteriores pueden estar desactualizados.'; }
   } finally { if (task.current()) $('refresh').disabled = false; }
@@ -140,7 +140,13 @@ const realtime = new Realtime({
     $('connection-toggle').textContent = state === 'closed' ? 'Conectar' : 'Desconectar';
   },
   onOpen: queueRefresh,
-  onEvent: queueRefresh,
+  onEvent(event) {
+    const labels = { 'conversation.created': 'Conversación creada', 'message.created': 'Pregunta guardada', 'message.completed': 'Respuesta guardada' };
+    receivedEvents += 1;
+    $('event-status').textContent = 'Notificación DEMO ' + receivedEvents + ': ' + labels[event.type] + ' · recibido ' + new Intl.DateTimeFormat('es-MX', { timeStyle: 'medium' }).format(new Date()) + '. Actualización mediante consulta REST.';
+    $('event-id').textContent = event.event_id; $('event-reference').hidden = false;
+    queueRefresh();
+  },
 });
 $('connection-toggle').addEventListener('click', () => realtime.wanted ? realtime.disconnect() : realtime.connect());
 $('refresh').addEventListener('click', refreshAll);

@@ -8,8 +8,8 @@
   <title>Monitor · Chat contextual TIC</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=49">
-  <script type="module" src="js/app.js?v=49.1"></script>
+  <link rel="stylesheet" href="css/styles.css?v=51">
+  <script type="module" src="js/app.js?v=51"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -18,6 +18,7 @@
     <div class="page-heading"><div><p class="eyebrow">PRÁCTICA 3.5 · PANEL DE ACTIVIDAD</p><h1>Monitor de conversaciones</h1><p class="muted">Una vista de la actividad del asistente académico.</p></div><div class="connection"><span id="ws-status" class="status-pill" role="status">Sin conectar</span><button id="connection-toggle" class="btn btn-outline-primary" type="button">Desconectar</button></div></div>
     <aside class="scope-note"><strong>Datos de laboratorio.</strong> Los totales incluyen todas las conversaciones, incluso archivadas. El detalle y los eventos en vivo corresponden únicamente a los chats DEMO públicos; los chats de cada navegador permanecen privados. Los totales se consultan cada 30 segundos.</aside>
     <div class="refresh-line"><p id="sync-status" role="status">Consultando datos…</p><button id="refresh" class="btn btn-primary" type="button">Actualizar datos</button></div>
+    <details class="live-evidence mb-3"><summary>Actividad en vivo DEMO</summary><p id="event-status" role="status">Esperando una notificación DEMO. Los chats privados actualizan únicamente los totales agregados.</p><p id="event-reference" class="small" hidden>Evento: <code id="event-id"></code></p></details>
     <p id="overview-error" class="error-note" role="alert" hidden></p>
     <section class="row g-3 mb-4" aria-label="Totales globales">
       <div class="col-6 col-lg-3"><article class="metric"><h2>Conversaciones</h2><p id="total-conversations">—</p><span>Históricas y actuales</span></article></div>
