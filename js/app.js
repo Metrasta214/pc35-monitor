@@ -1,4 +1,5 @@
-import { get, dateFilters } from './api.js?v=52';
+import { get, dateFilters } from './api.js?v=54';
+import { loadDashboard } from './dashboard.js?v=54';
 import { Realtime } from './realtime.js';
 import { POLL_MS } from './config.js';
 import { formatLocalDate, sortMessages } from './format.js';
@@ -19,6 +20,7 @@ function request(name) {
 }
 let filters = {}, pageSize = 10, conversations = [], listCursor = null, selected = null, messages = [], messageCursor = null;
 let eventTimer = null, stopped = false, pollTimer = null, receivedEvents = 0;
+let matchingTotal = null;
 
 function activityChart(items) {
   const host = $('activity-chart'); host.replaceChildren();
@@ -58,17 +60,13 @@ function topicsChart(items) {
   for (const item of items) { const option = node('option', '', item.tema); option.value = String(item.tema_id); options.push(option); }
   $('topic').replaceChildren(...options); $('topic').value = value;
 }
-async function overview() {
-  const task = request('overview'); error('overview-error'); $('refresh').disabled = true;
-  try {
-    const [stats, topics] = await Promise.all([get('/monitor/stats', {}, task.signal), get('/monitor/topics', {}, task.signal)]);
-    if (!task.current()) return;
+function showOverview(stats, topics) {
+    const topic = filters.tema_id ? topics.items.find(item => String(item.tema_id) === filters.tema_id)?.tema : 'Todos los temas';
+    $('scope-summary').textContent = [topic, filters.desde ? 'Desde ' + filters.desde.slice(0, 10) + ' UTC' : '',
+      filters.hasta ? 'Hasta ' + new Date(Date.parse(filters.hasta) - 86400000).toISOString().slice(0, 10) + ' UTC' : '', 'Solo tus conversaciones activas; todas las páginas'].filter(Boolean).join(' · ');
     for (const [id, key] of Object.entries({ 'total-conversations': 'total_conversaciones', 'total-messages': 'total_mensajes', 'total-questions': 'preguntas', 'total-answers': 'respuestas' })) $(id).textContent = number(stats[key]);
     activityChart(stats.actividad); topicsChart(topics.items);
     $('sync-status').textContent = 'Última consulta REST: ' + new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date());
-  } catch (cause) {
-    if (task.current()) { error('overview-error', cause.message); $('sync-status').textContent = 'No se pudo actualizar. Los valores anteriores pueden estar desactualizados.'; }
-  } finally { if (task.current()) $('refresh').disabled = false; }
 }
 function renderConversations() {
   $('conversation-rows').replaceChildren(...conversations.map(item => {
@@ -81,7 +79,7 @@ function renderConversations() {
     tr.append(cell, node('td', '', number(item.mensajes)), node('td', 'date-column', formatLocalDate(item.actualizada_en)));
     return tr;
   }));
-  $('list-count').textContent = number(conversations.length) + ' cargadas';
+  $('list-count').textContent = number(conversations.length) + (matchingTotal === null ? ' cargadas' : ' de ' + number(matchingTotal) + ' conversaciones');
   $('more-conversations').hidden = !listCursor;
 }
 async function loadConversations(append = false) {
@@ -129,7 +127,43 @@ async function loadMessages(append = false) {
   } catch (cause) { if (task.current()) { error('detail-error', cause.message); $('detail-status').textContent = 'No se pudo cargar el historial.'; } }
   finally { if (task.current()) { $('more-messages').disabled = false; $('messages').setAttribute('aria-busy', 'false'); } }
 }
-function refreshAll() { if (stopped) return; overview(); loadConversations(); if (selected) loadMessages(); }
+async function refreshAll() {
+  if (stopped) return;
+  const task = request('dashboard'); request('list'); request('messages');
+  error('overview-error'); error('list-error'); $('refresh').disabled = true;
+  $('more-conversations').disabled = true;
+  $('conversation-rows').setAttribute('aria-busy', 'true');
+  $('sync-status').textContent = 'Sincronizando métricas e historial…';
+  try {
+    const { stats, topics, list } = await loadDashboard(get, filters, pageSize, task.signal);
+    if (!task.current()) return;
+    matchingTotal = stats.total_conversaciones;
+    conversations = list.items; listCursor = list.next_cursor;
+    showOverview(stats, topics); renderConversations();
+    $('list-status').textContent = conversations.length ? 'Selecciona un título para leer su historial.' :
+      'No tienes conversaciones activas que coincidan con estos filtros. Pulsa Limpiar para ver todo tu historial de este navegador.';
+    if (selected && !conversations.some(item => item.id === selected.id) &&
+        (!listCursor || (filters.tema_id && String(selected.tema_id) !== filters.tema_id) ||
+          (filters.desde && selected.creada_en < filters.desde) || (filters.hasta && selected.creada_en >= filters.hasta))) {
+      selected = null; messages = []; messageCursor = null; renderMessages();
+      $('detail-heading').textContent = 'Selecciona una conversación'; $('detail-meta').textContent = '';
+      $('detail-status').textContent = 'Abre un título del listado para consultar sus mensajes.'; error('detail-error');
+    } else if (selected) loadMessages();
+  } catch (cause) {
+    if (task.current()) {
+      error('overview-error', cause.message);
+      matchingTotal = null; conversations = []; listCursor = null; renderConversations();
+      for (const id of ['total-conversations', 'total-messages', 'total-questions', 'total-answers']) $(id).textContent = '—';
+      $('activity-chart').replaceChildren(node('p', 'muted', 'No hay datos confirmados. Intenta actualizar.'));
+      $('activity-table').replaceChildren();
+      $('topics-chart').replaceChildren(node('p', 'muted', 'No hay datos confirmados. Intenta actualizar.'));
+      $('sync-status').textContent = 'Consulta no completada; no se muestran métricas anteriores.';
+      $('list-status').textContent = 'No se pudo sincronizar el panel.';
+    }
+  } finally {
+    if (task.current()) { $('refresh').disabled = false; $('more-conversations').disabled = false; $('conversation-rows').setAttribute('aria-busy', 'false'); }
+  }
+}
 function queueRefresh() {
   if (eventTimer !== null || stopped) return;
   eventTimer = setTimeout(() => { eventTimer = null; refreshAll(); }, 300);
@@ -155,10 +189,10 @@ $('more-messages').addEventListener('click', () => loadMessages(true));
 $('back-to-list').addEventListener('click', () => { $('conversations-heading').focus(); $('conversations-heading').scrollIntoView({ block: 'start' }); });
 $('filters').addEventListener('submit', event => {
   event.preventDefault();
-  try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; pageSize = Number($('page-size').value); loadConversations(); }
+  try { const next = dateFilters({ topic: $('topic').value, since: $('since').value, until: $('until').value }); filters = next; pageSize = Number($('page-size').value); refreshAll(); }
   catch (cause) { error('list-error', cause.message); }
 });
-$('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; pageSize = 10; loadConversations(); });
+$('reset-filters').addEventListener('click', () => { $('filters').reset(); filters = {}; pageSize = 10; refreshAll(); });
 window.addEventListener('online', () => { if (realtime.wanted && !stopped) realtime.connect(); if (!stopped) refreshAll(); });
 let historyChannel;
 function start() {

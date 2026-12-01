@@ -71,7 +71,7 @@ export async function get(path, params = {}, signal) {
   for (const [key, value] of Object.entries(params)) if (value !== null && value !== undefined && value !== '') url.searchParams.set(key, String(value));
   try {
     const headers = { Accept: 'application/json' };
-    if (path.startsWith('/monitor/conversations')) headers['X-Browser-Token'] = await browserSession();
+    headers['X-Browser-Token'] = await browserSession();
     if (signal?.aborted) throw new DOMException('Consulta reemplazada.', 'AbortError');
     const timeout = AbortSignal.timeout(20_000);
     const response = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', cache: 'no-store',
